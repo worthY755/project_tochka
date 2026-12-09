@@ -1,0 +1,7 @@
+{
+  "local_chat_http_requests_including_debugging": 30,
+  "successful_http_responses": 29,
+  "other_http_responses": 1,
+  "paid_external_api_calls": 0,
+  "note": "Includes failed development runs and one aborted overlapping attempt; final-run metrics are separate."
+}

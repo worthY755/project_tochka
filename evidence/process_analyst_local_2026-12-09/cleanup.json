@@ -1,0 +1,17 @@
+{
+  "temporary_root": "/private/tmp/tochka-local-eval.N8QY8n",
+  "stopped_processes": [
+    4923,
+    5103
+  ],
+  "deleted_home_files": [
+    "/Users/anastasiaklinnaya/.ollama/id_ed25519",
+    "/Users/anastasiaklinnaya/.ollama/id_ed25519.pub"
+  ],
+  "preserved_changed_files": [],
+  "removed_application_from_system": false,
+  "ollama_home_absent": true,
+  "freed_allocated_bytes": 4856430592,
+  "temporary_root_removed": true,
+  "temporary_model_processes_remaining": []
+}

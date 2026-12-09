@@ -1,0 +1,1 @@
+{"base_url":"http://127.0.0.1:11439/v1","created_at_utc":"2026-12-09T19:07:22.340467+00:00","mocked_model":false,"model":"qwen2.5:7b","output_mode":"json","paid_external_api_calls":0,"rag":false,"scope":"Small acceptance probe; no independent quality/statistical guarantee","synthetic_inputs":true,"system_sha256":"274e3642011ea5bf1ccde6f397cb2c1ec12f184a97ad1c3579604a46def96c58"}

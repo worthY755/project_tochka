@@ -1,0 +1,13 @@
+{
+  "phase": "local runtime setup before model inference",
+  "error": "Unreferenced manually downloaded blob was pruned on Ollama startup",
+  "cause": "Missing manifest reference before startup; pruning not disabled",
+  "verified_download_bytes": 4683073952,
+  "verified_blob_sha256": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+  "model_calls": 0,
+  "paid_external_api_calls": 0,
+  "correction": "Register complete manifest before starting server and set OLLAMA_NOPRUNE=1",
+  "status": "resolved; final live test completed and temporary runtime removed",
+  "original_status": "Waiting for user choice of model size before downloading again",
+  "resolution": "User chose7B again; registered manifest and tested OLLAMA_NOPRUNE before loading model."
+}
