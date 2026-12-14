@@ -1,0 +1,11 @@
+{
+  "temporary_directory_removed": true,
+  "temporary_ollama_processes_remaining": [],
+  "port_11439_closed": true,
+  "removed_only_new_matching_keys": [
+    "id_ed25519",
+    "id_ed25519.pub"
+  ],
+  "removed_bytes": 4842614222,
+  "paid_external_api_calls": 0
+}

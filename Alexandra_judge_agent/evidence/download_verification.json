@@ -1,0 +1,8 @@
+{
+  "initial_assembled_sha256": "283881c57b4db9f57bb24b1e235bd8be78cdf734d49abc462029f4012c262d67",
+  "expected_sha256": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+  "initial_status": "rejected before inference",
+  "reason": "Interrupted parallel downloads overlapped while resuming; affected original chunks downloaded again",
+  "status": "recovered and SHA256 verified before inference",
+  "final_sha256": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730"
+}

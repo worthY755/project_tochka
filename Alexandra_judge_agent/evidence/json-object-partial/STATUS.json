@@ -1,0 +1,5 @@
+{
+  "state": "interrupted",
+  "reason": "First answer remained invalid after bounded repair; switch explicit local config to JSON Schema",
+  "excluded_from_final_results": true
+}
