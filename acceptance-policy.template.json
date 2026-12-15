@@ -1,0 +1,13 @@
+{
+  "id": "",
+  "approved_by": "",
+  "min_examples": null,
+  "min_critical_examples": null,
+  "min_negative_examples": null,
+  "min_coverage": null,
+  "min_pass_agreement": null,
+  "min_critical_recall": null,
+  "max_false_pass_rate": null,
+  "max_score_mae": null,
+  "required_categories": []
+}

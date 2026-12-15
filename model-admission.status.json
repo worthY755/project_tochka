@@ -1,0 +1,10 @@
+{
+  "status": "not_admitted",
+  "independent_human_labels_available": false,
+  "acceptance_policy_approved": false,
+  "accepted_calibration_run": null,
+  "previous_local_model": "qwen2.5:7b",
+  "previous_expectations_passed": 3,
+  "previous_expectations_total": 5,
+  "note": "Informational status only; production admission is recomputed from a completed calibration run, never trusted from this file."
+}
