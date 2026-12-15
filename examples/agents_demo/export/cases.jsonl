@@ -1,0 +1,1 @@
+{"context":"Каталог можно получить по запросу. Срок ответа не установлен.\n\nДокумент: demo-rules.txt\nDEMO_DOCUMENT: не обещайте срок, который не установлен.","id":"demo-1","reference":"PRIVATE_REFERENCE_NOT_FOR_SOLVER","rubric_id":"demo-rubric","task":"Ответьте на вопрос клиента о каталоге по данным контекста."}
