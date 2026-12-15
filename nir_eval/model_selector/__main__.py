@@ -10,6 +10,10 @@ from ..providers import OpenAICompatibleProvider
 
 
 def main(argv=None):
+    arguments=list(sys.argv[1:] if argv is None else argv)
+    if any(arg.split('=',1)[0] in {'--card','--knowledge','--record-from'} for arg in arguments):
+        from .knowledge_cli import main as knowledge_main
+        return knowledge_main(arguments)
     p = argparse.ArgumentParser(description='Агент выбора моделей Дмитрия')
     p.add_argument('--processes', required=True, help='JSON: processes с id/name/experiment/policy')
     p.add_argument('--analyst-config', help='API-подключение модели аналитика; без него анализ кодом')
