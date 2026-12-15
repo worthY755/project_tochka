@@ -67,11 +67,10 @@ class NativeProvider:
         if expiry > time.time():
             raise _unavailable('api_cooldown_active', delay=expiry-time.time())
 
-    def generate(self, messages, model, parameters, context):
+    def _request(self, payload):
+        """Shared bounded HTTP/cooldown path, also used by tool-call transport."""
         self.cooldown()
-        if not isinstance(parameters, dict) or {'messages','model','stream','tools','tool_choice'} & parameters.keys():
-            raise ValueError('Reserved API parameter overridden')
-        body = json.dumps({'model':model, 'messages':messages, 'stream':False, **parameters}, allow_nan=False).encode()
+        body = json.dumps(payload, allow_nan=False).encode()
         headers = {'Content-Type':'application/json', 'User-Agent':'Tochka/'+__version__,
                    'x-opencode-session':self.session_id}
         if self.api_key:
@@ -108,14 +107,25 @@ class NativeProvider:
             error = ProviderError('API response exceeds 1 MB limit')
             error.request_attempted = True
             raise error
-        from .api_support import normalize_completion
         try:
-            generation = normalize_completion(strict_json(raw), self.config, self.api_key)
+            data = strict_json(raw)
         except (ValueError,TypeError):
             error = ProviderError('Malformed chat completion response')
             error.request_attempted = True
             raise error from None
-        seconds = time.monotonic()-started
+        return data, time.monotonic()-started
+
+    def generate(self, messages, model, parameters, context):
+        if not isinstance(parameters, dict) or {'messages','model','stream','tools','tool_choice'} & parameters.keys():
+            raise ValueError('Reserved API parameter overridden')
+        data, seconds = self._request({'model':model, 'messages':messages, 'stream':False, **parameters})
+        from .api_support import normalize_completion
+        try:
+            generation = normalize_completion(data, self.config, self.api_key)
+        except (ValueError,TypeError):
+            error = ProviderError('Malformed chat completion response')
+            error.request_attempted = True
+            raise error from None
         generation.metadata.update(execution_engine='native', execution_engine_version=__version__,
                                    engine_wall_seconds=seconds, engine_call_seconds=seconds)
         return generation

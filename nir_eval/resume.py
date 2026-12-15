@@ -45,14 +45,18 @@ def _rows(path, interrupted, notes):
     return result
 
 
-def load_reusable_run(source,cases_path,rubrics_path,solver,judge):
+def load_reusable_run(source,cases_path,rubrics_path,solver,judge,*,prompt_builder=None,allow_validation=False):
     source=Path(source).resolve()
     lock_path=source/'.run.lock'
     if lock_path.exists():
-        import fcntl
-        with lock_path.open('r') as lock:
-            try:fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
-            except BlockingIOError:raise ValidationError('Source run is still active; stop it before resuming') from None
+        try:
+            import fcntl
+        except ImportError:
+            fcntl=None
+        if fcntl is not None:
+            with lock_path.open('r') as lock:
+                try:fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                except BlockingIOError:raise ValidationError('Source run is still active; stop it before resuming') from None
     mp=source/'manifest.json'
     manifest=strict_json(mp.read_text())
     if manifest.get('schema_version')!='business-pipeline-v1' or manifest.get('state') not in {'running','interrupted','completed'}:
@@ -77,14 +81,18 @@ def load_reusable_run(source,cases_path,rubrics_path,solver,judge):
         raise ValidationError('Unexpected attempt outside source plan')
     if not interrupted:
         from .business_selection import load_business_evidence
-        load_business_evidence(source)
+        load_business_evidence(source,allow_validation=allow_validation)
     case_index={c['id']:c for c in cases};cfg_index={c['name']:c for c in solver['configurations']}
     good_solver={};good_judge={};deadlines=[]
     for k,row in solver_rows.items():
         case=case_index[k[0]];cfg=cfg_index[k[2]]
-        messages=build_solver_messages(case)
-        if cfg.get('instruction'):messages[0]['content']+='\n'+cfg['instruction']
-        if row.get('provenance')!='model-inference' or row.get('messages')!=messages or row.get('prompt_sha256')!=digest(messages) or row.get('parameters')!=cfg.get('parameters',{}):
+        if prompt_builder is not None:
+            built=prompt_builder(case,cfg);messages=built['messages']
+            if any(row.get(k)!=built[k] for k in ['prompt_version','template_sha256','technique']):raise ValidationError('Saved prompt version changed')
+        else:
+            messages=build_solver_messages(case)
+            if cfg.get('instruction'):messages[0]['content']+='\n'+cfg['instruction']
+        if row.get('provenance')!=('validation-only' if allow_validation and manifest.get('validation_only') else 'model-inference') or row.get('messages')!=messages or row.get('prompt_sha256')!=digest(messages) or row.get('parameters')!=cfg.get('parameters',{}):
             raise ValidationError('Saved solver prompt/parameters/provenance mismatch')
         if row.get('retry_not_before_utc'):deadlines.append(row['retry_not_before_utc'])
         if row.get('error') is not None:continue

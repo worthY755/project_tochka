@@ -1,0 +1,34 @@
+{
+  "orchestrator": {
+    "base_url": "http://127.0.0.1:11434/v1",
+    "api_key_env": "TOCHKA_ORCHESTRATOR_API_KEY",
+    "model": "REPLACE_WITH_TOOL_CALLING_MODEL_ID",
+    "max_llm_calls": 12,
+    "max_steps": 12,
+    "timeout_seconds": 180,
+    "parameters": {"temperature": 0, "max_tokens": 1024}
+  },
+  "solver": {
+    "base_url": "http://127.0.0.1:11434/v1",
+    "api_key_env": "TOCHKA_SOLVER_API_KEY",
+    "model": "REPLACE_WITH_SOLVER_MODEL_ID",
+    "max_calls": 3,
+    "repetitions": 1,
+    "timeout_seconds": 180,
+    "parameters": {"temperature": 0, "max_tokens": 2048},
+    "techniques": ["direct", "cot", "few-shot"],
+    "few_shot": {
+      "input": "Вежливо попросите каталог.",
+      "output": "Здравствуйте! Подскажите, пожалуйста, доступен ли каталог. Спасибо!"
+    }
+  },
+  "judge": {
+    "base_url": "http://127.0.0.1:11434/v1",
+    "api_key_env": "TOCHKA_JUDGE_API_KEY",
+    "model": "REPLACE_WITH_JUDGE_MODEL_ID",
+    "max_calls": 6,
+    "structured_retries": 1,
+    "max_tokens": 2048,
+    "timeout_seconds": 180
+  }
+}

@@ -127,8 +127,9 @@ class _Run:
         self.reuse_from=spec.get('reuse_from')
         if self.reuse_from is not None:
             from ..resume import load_reusable_run,require_api_configs
-            require_api_configs(self.solver,self.judge)
-            self.reusable=load_reusable_run(self.reuse_from,spec['cases_path'],spec['rubrics_path'],self.solver,self.judge)
+            if not spec.get('validation_only'):require_api_configs(self.solver,self.judge)
+            self.reusable=load_reusable_run(self.reuse_from,spec['cases_path'],spec['rubrics_path'],self.solver,self.judge,
+                prompt_builder=spec.get('prompt_builder'),allow_validation=spec.get('validation_only',False))
             if self.output.resolve().is_relative_to(Path(self.reuse_from).resolve()):
                 raise ValidationError('Resume output must not be inside the source run')
         if self.count-len(self.reusable['solver'])>self.solver.get('max_calls',100):
@@ -137,12 +138,16 @@ class _Run:
         self.responses={};self.rows={};self.solver_costs={};self.new_costs=[];self.pending={};self.started=set()
         self.judge_states={};self.judge_remaining=self.judge.get('max_calls',100)
         self.manifest=None
+        self.provenance='validation-only' if spec.get('validation_only') else 'model-inference'
 
     def open(self,stack):
-        import fcntl
+        try:
+            import fcntl
+        except ImportError:
+            fcntl=None
         self.output.mkdir(parents=True,exist_ok=False)
         lock=stack.enter_context((self.output/'.run.lock').open('w'))
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if fcntl is not None:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         self.manifest={'schema_version':'business-pipeline-v1','state':'running','phase':'solver','started_at_utc':now(),
             'target_quality_method':'neural_judge_only','cases_sha256':sha(self.spec['cases_path']),'rubrics_sha256':sha(self.spec['rubrics_path']),
             'case_ids':[c['id'] for c in self.cases],'planned_attempts':self.count,
@@ -166,6 +171,11 @@ class _Run:
                      'Resume creates a new run and retains old latency/cost for reused results.',
                      'Configured call limits include explicit structured repairs.',
                      'Interrupted in-flight requests may have reached the provider; their costs remain unknown.']}
+        self.manifest['file_locking']={'enabled':fcntl is not None,'method':'fcntl.flock' if fcntl is not None else 'unavailable-on-platform'}
+        if self.spec.get('validation_only'):
+            self.manifest['validation_only']=True
+            self.manifest['execution_backend']['solver']='validation-only-no-network'
+            self.manifest['scheduler']['owner']='validation-only-no-network'
         if self.reuse_from is not None:
             import shutil
             self.manifest['resumed_from']={'manifest_sha256':sha(Path(self.reuse_from)/'manifest.json'),
@@ -211,7 +221,7 @@ class _Run:
             for repetition in range(self.solver.get('repetitions',1)):
                 for case in self.cases:
                     base={'id':case['id'],'model':self.solver['model'],'configuration':cfg['name'],
-                          'repetition':repetition,'provenance':'model-inference'}
+                          'repetition':repetition,'provenance':self.provenance}
                     key=_key(base)
                     if key in self.reusable['solver']:
                         record,response=self.reusable['solver'][key]
@@ -220,10 +230,16 @@ class _Run:
                         self.manifest['execution']['reused_solver_answers']+=1
                         self.write_solver(record,response)
                         continue
-                    messages=build_solver_messages(case)
-                    if cfg.get('instruction'):messages[0]['content']+='\n'+cfg['instruction']
+                    prompt_metadata={}
+                    if self.spec.get('prompt_builder') is not None:
+                        built=self.spec['prompt_builder'](case,cfg)
+                        fields(built,('messages','prompt_version','template_sha256','technique'))
+                        messages=built['messages'];prompt_metadata={k:built[k] for k in ['prompt_version','template_sha256','technique']}
+                    else:
+                        messages=build_solver_messages(case)
+                        if cfg.get('instruction'):messages[0]['content']+='\n'+cfg['instruction']
                     job_id=f'solver-{self.index}-{len(jobs)}'
-                    record={**base,'messages':messages,'prompt_sha256':digest(messages),'parameters':cfg.get('parameters',{}),
+                    record={**base,**prompt_metadata,'messages':messages,'prompt_sha256':digest(messages),'parameters':cfg.get('parameters',{}),
                             'queued_at_utc':now(),'error':None,'token_usage':{},'raw_output':'',
                             'latency_scope':'Native scheduled API call; excludes queue wait, worker startup and judge.'}
                     self.pending[job_id]=(record,{**base,'status':'ok','response':''})
@@ -352,7 +368,7 @@ class _Run:
         self.save();return result
 
 
-def run_business_matrix(specs,*,max_concurrency=4):
+def run_business_matrix(specs,*,max_concurrency=4,scheduler=None):
     """Execute one matrix through Tochka, streaming durable per-model evidence.
 
     A spec contains cases_path, rubrics_path, solver_path, output and optional
@@ -363,6 +379,9 @@ def run_business_matrix(specs,*,max_concurrency=4):
     if type(max_concurrency) is not int or not 1<=max_concurrency<=32:
         raise ValidationError('max_concurrency must be an integer between 1 and 32')
     if not isinstance(specs,list) or not specs:raise ValidationError('No matrix specifications')
+    execute_jobs=scheduler or evaluate_jobs
+    if any(spec.get('validation_only') for spec in specs) and scheduler is None:
+        raise ValidationError('Validation-only runs require an explicit no-network scheduler')
     runs=[_Run(spec,index,max_concurrency) for index,spec in enumerate(specs)]
     outputs=[run.output.resolve() for run in runs]
     sources=[Path(run.reuse_from).resolve() for run in runs if run.reuse_from is not None]
@@ -376,7 +395,7 @@ def run_business_matrix(specs,*,max_concurrency=4):
             jobs=[job for run in runs for job in run.solver_jobs()]
             owners={job['job_id']:run for run in runs for job in jobs if job['job_id'] in run.pending}
             if jobs:
-                summary=evaluate_jobs(jobs,max_concurrency,lambda jid,result,seconds:owners[jid].solver_result(jid,result,seconds),
+                summary=execute_jobs(jobs,max_concurrency,lambda jid,result,seconds:owners[jid].solver_result(jid,result,seconds),
                                       on_started=lambda jid,started:owners[jid].started_job(jid,started))
                 for run in runs:run.manifest['scheduler']['solver_matrix']=summary;run.save()
             jobs=[job for run in runs for job in run.judge_jobs()]
@@ -387,7 +406,7 @@ def run_business_matrix(specs,*,max_concurrency=4):
                     run=owners[job_id]
                     key=run.judge_result(job_id,result,seconds)
                     if key:next_round.append((run.index,key))
-                summary=evaluate_jobs(jobs,max_concurrency,completed,
+                summary=execute_jobs(jobs,max_concurrency,completed,
                                       on_started=lambda jid,started:owners[jid].started_job(jid,started))
                 for run in runs:run.manifest['scheduler'].setdefault('judge_rounds',[]).append(summary);run.save()
                 jobs=[]
