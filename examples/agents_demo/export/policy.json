@@ -1,0 +1,1 @@
+{"max_generation_error_rate":0,"max_judge_critical_error_rate":0,"max_mean_cost_usd":null,"max_mean_solver_latency_seconds":null,"max_mean_total_latency_seconds":null,"min_judge_coverage":1,"min_judge_pass_rate":null,"min_mean_judge_score":0.8,"min_tasks":1,"objective":"quality"}

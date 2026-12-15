@@ -102,10 +102,10 @@ def experiment_plan(root, allow_remote=False, check_credentials=False):
             'estimated_total_cost_usd':None,'note':'Total cost unknown before actual usage; subscription fees are not allocated.'}
 
 
-def compare_runs(paths, policy):
+def compare_runs(paths, policy, *, allow_validation=False):
     if not paths:
         raise ValidationError('No completed runs')
-    selections = [select_business_run(p, policy) for p in paths]
+    selections = [select_business_run(p, policy, allow_validation=allow_validation) for p in paths]
     for field in ('cases_sha256', 'rubrics_sha256', 'judge_config_sha256'):
         if len({s[field] for s in selections}) != 1:
             raise ValidationError('Cannot compare different tasks, rubrics or judges')

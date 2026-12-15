@@ -82,12 +82,15 @@ def _index(rows):
     return result
 
 
-def load_business_evidence(run_dir):
+def load_business_evidence(run_dir, *, allow_validation=False):
     root = Path(run_dir).resolve()
     manifest_path = root / "manifest.json"
     manifest = strict_json(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("schema_version") != "business-pipeline-v1" or manifest.get("state") != "completed":
         raise ValidationError("Selection requires a completed business-pipeline-v1 run")
+    validation_only = manifest.get("validation_only") is True
+    if validation_only and not allow_validation:
+        raise ValidationError("Validation-only runs are not model performance evidence")
     if manifest.get("target_quality_method") != "neural_judge_only":
         raise ValidationError("Business selection requires neural_judge_only")
     for field in ("cases_sha256", "rubrics_sha256", "solver_config_sha256", "judge_config_sha256"):
@@ -134,12 +137,15 @@ def load_business_evidence(run_dir):
     evaluated_count = 0
     for key in sorted(expected):
         response, generation, row = responses[key], solver[key], evaluations[key]
-        if response.get("provenance") != "model-inference" or generation.get("provenance") != "model-inference" or row.get("response_provenance") != "model-inference":
+        expected_provenance = "validation-only" if validation_only else "model-inference"
+        if response.get("provenance") != expected_provenance or generation.get("provenance") != expected_provenance or row.get("response_provenance") != expected_provenance:
             raise ValidationError("Controls, replay and unverified answers cannot be selected")
         if row.get("schema_version") != "business-judge-v1" or row.get("checks_role") != "diagnostic_only":
             raise ValidationError("Unsupported evaluation or diagnostics quality contract")
         if response.get("status") not in {"ok", "error"} or response["status"] != row.get("response_status"):
             raise ValidationError("Generation/evaluation response status mismatch")
+        if validation_only and (response["status"] != "error" or row.get("judge",{}).get("status") == "evaluated" or generation.get("latency_seconds") is not None):
+            raise ValidationError("Validation-only evidence cannot contain model measurements")
         ok = response["status"] == "ok"
         if ok == bool(generation.get("error")):
             raise ValidationError("Generation error status mismatch")
@@ -220,12 +226,15 @@ def load_business_evidence(run_dir):
             "mean_total_latency_seconds": statistics.fmean(a + b for a, b in zip(solver_times, judge_times)) if total_complete else None,
             "total_latency_scope": total_scope if total_complete else None,
             "mean_cost_usd": statistics.fmean(costs) if cost_complete else None})
+    if validation_only:
+        for candidate in candidates:
+            candidate["generation_error_rate"] = None
     return candidates, manifest, explicit_plan, hashlib.sha256(manifest_path.read_bytes()).hexdigest()
 
 
-def select_business_run(run_dir, policy):
+def select_business_run(run_dir, policy, *, allow_validation=False):
     p = validate_business_policy(policy)
-    candidates, manifest, explicit_plan, manifest_hash = load_business_evidence(run_dir)
+    candidates, manifest, explicit_plan, manifest_hash = load_business_evidence(run_dir, allow_validation=allow_validation)
     result = {"schema_version": "business-selection-v1", "quality_method": "neural_judge_only",
               "policy": p, "status": "no_eligible_configuration", "selected": None, "tied": [],
               "candidates": candidates, "source_manifest_sha256": manifest_hash,
@@ -245,6 +254,9 @@ def select_business_run(run_dir, policy):
         result["warnings"].append("Legacy manifest lacks an explicit configuration/repetition list; full Cartesian coverage is checked against observed groups and planned counts.")
     eligible = []
     for c in candidates:
+        if manifest.get("validation_only"):
+            c["rejection_reasons"] = ["validation_only_no_model_measurements"]
+            continue
         reasons = []
         if c["unique_tasks"] < p["min_tasks"]: reasons.append("too_few_tasks")
         if c["judge_coverage"] < p["min_judge_coverage"]: reasons.append("judge_coverage_below_threshold")
