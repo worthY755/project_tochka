@@ -1,0 +1,17 @@
+{
+  "threshold": null,
+  "max_age_seconds": null,
+  "top_k": 20,
+  "rrf_k": 60,
+  "embeddings": {
+    "provider": {
+      "type": "openai-compatible",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "api_key_env": "TOCHKA_EMBEDDING_API_KEY",
+      "timeout_seconds": 180
+    },
+    "model": "REPLACE_WITH_EMBEDDING_MODEL_ID",
+    "model_version": "REPLACE_WITH_DEPLOYMENT_REVISION",
+    "max_calls": 100
+  }
+}
