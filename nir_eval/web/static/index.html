@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>точка · веб-демо</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot">●</span> точка<span class="muted"> · выбор конфигураций для бизнес-задач</span></div>
+  <nav>
+    <button class="tab active" data-tab="demo">Демо-поток</button>
+    <button class="tab" data-tab="runs">Прогоны</button>
+    <button class="tab" data-tab="system">Система</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ======== ДЕМО-ПОТОК ======== -->
+  <section id="demo" class="panel active">
+    <div class="card">
+      <h2>Сквозной поток пяти агентов <span class="badge demo-badge">демо без сети · измерений нет</span></h2>
+      <p class="hint">Оболочка запускает CLI (<code>python -m nir_eval.agents --demo</code>) и показывает его артефакты.
+      В демо-режиме модели не вызываются: программа проверяет контракты и честно пишет «неизвестно».</p>
+      <div class="form">
+        <label>Карточка (подтверждённый экспорт аналитика)
+          <select id="card-select"></select>
+        </label>
+        <label>Имя прогона
+          <input id="run-name" type="text" placeholder="demo_2026_12_15">
+        </label>
+        <button id="run-btn" class="primary">Запустить демо</button>
+      </div>
+      <div id="demo-error" class="error hidden"></div>
+    </div>
+
+    <div id="live" class="card hidden">
+      <h3 id="live-title">Выполнение…</h3>
+      <div id="state-line" class="state-line"></div>
+      <div id="console" class="console"></div>
+      <h4>Журнал решений оркестратора</h4>
+      <div id="timeline" class="timeline"></div>
+      <div id="result-card" class="hidden"></div>
+    </div>
+  </section>
+
+  <!-- ======== ПРОГОНЫ ======== -->
+  <section id="runs" class="panel">
+    <div class="card">
+      <h2>Сохранённые прогоны</h2>
+      <table id="runs-table">
+        <thead><tr><th>Имя</th><th>Состояние</th><th>Режим</th><th>Отбор</th><th>Шаги</th><th>Модельных вызовов</th><th>Создан</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint">Демо-прогоны помечены validation_only и не являются измерениями качества моделей.</p>
+    </div>
+    <div id="run-detail" class="card hidden"></div>
+  </section>
+
+  <!-- ======== СИСТЕМА ======== -->
+  <section id="system" class="panel">
+    <div class="card">
+      <h2>Ровно пять агентов</h2>
+      <div class="flow">
+        <div class="agent"><div class="agent-name">Оркестратор</div><div class="agent-note">LLM в детерминированной среде; меню инструментов-привратников</div></div>
+        <div class="arrow">→</div>
+        <div class="agent"><div class="agent-name">Опросник</div><div class="agent-note">уточняет задачу; карточка подтверждается только человеком</div></div>
+        <div class="arrow">→</div>
+        <div class="agent"><div class="agent-name">Выборщик</div><div class="agent-note">«решалось ли раньше»; Hit/Miss; запись знания</div></div>
+        <div class="arrow">→</div>
+        <div class="agent"><div class="agent-name">Прогонщик</div><div class="agent-note">матрица: задачи × конфигурации × повторы</div></div>
+        <div class="arrow">→</div>
+        <div class="agent"><div class="agent-name">Судья</div><div class="agent-note">баллы 0–4, цитаты, критические ошибки</div></div>
+      </div>
+      <div class="principles">
+        <div>Неизвестное ≠ ноль: недоступная оценка, цена или время остаются «неизвестно».</div>
+        <div>Судья оценивает — код выбирает: арифметика и победитель детерминированы.</div>
+        <div>Данные ≠ инструкции: ответы и документы — данные, а не команды моделям.</div>
+        <div>Append-only: артефакты не перезаписываются; провалы сохраняются.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Локальная оболочка над CLI · без внешних ресурсов · <code>nir_eval/web</code></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
