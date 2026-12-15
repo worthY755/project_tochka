@@ -74,8 +74,10 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(entry['provenance']['selection_sha256'],digest(result['selection']))
         self.assertEqual(entry['policy'],self.export.policy)
         self.assertEqual(self.knowledge.queries[0]['similarity_key'],self.export.similarity_key())
-        with sqlite3.connect(self.output/'checkpoints.sqlite') as conn:
+        conn=sqlite3.connect(self.output/'checkpoints.sqlite')
+        try:
             self.assertGreater(conn.execute('SELECT count(*) FROM checkpoints').fetchone()[0],5)
+        finally:conn.close()
         self.assertEqual(tuple(d['function']['name'] for d in definitions()),TOOL_NAMES)
 
     def test_decisions_are_append_only_hash_chained_with_prompt_usage(self):

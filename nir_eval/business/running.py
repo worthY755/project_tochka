@@ -32,7 +32,7 @@ def resolve_provider(config,base):
 
 
 def load_solver_config(path):
-    path=Path(path).resolve();config=strict_json(path.read_text())
+    path=Path(path).resolve();config=strict_json(path.read_text(encoding='utf-8'))
     fields(config,('provider','model','configurations'),('repetitions','max_calls','label'))
     string(config['model'],200)
     if not isinstance(config['provider'],dict):raise ValidationError('Missing solver provider object')
@@ -55,7 +55,7 @@ def load_solver_config(path):
 
 def load_judge_config(path):
     if path is None:return {'type':'disabled'}
-    path=Path(path).resolve();config=strict_json(path.read_text())
+    path=Path(path).resolve();config=strict_json(path.read_text(encoding='utf-8'))
     if config.get('type')=='generation-provider':
         config['provider']=resolve_provider(config['provider'],path.parent)
     return validate_config(config)
@@ -180,7 +180,7 @@ class _Run:
             import shutil
             self.manifest['resumed_from']={'manifest_sha256':sha(Path(self.reuse_from)/'manifest.json'),
                 'source_name':Path(self.reuse_from).name,'notes':self.reusable['notes']}
-            source_manifest=strict_json((Path(self.reuse_from)/'manifest.json').read_text())
+            source_manifest=strict_json((Path(self.reuse_from)/'manifest.json').read_text(encoding='utf-8'))
             if self.reusable['judge']:
                 old_scope=source_manifest.get('judge_latency_scope')
                 if old_scope!=self.manifest['judge_latency_scope']:

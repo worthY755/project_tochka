@@ -58,7 +58,7 @@ def load_reusable_run(source,cases_path,rubrics_path,solver,judge,*,prompt_build
                 try:fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
                 except BlockingIOError:raise ValidationError('Source run is still active; stop it before resuming') from None
     mp=source/'manifest.json'
-    manifest=strict_json(mp.read_text())
+    manifest=strict_json(mp.read_text(encoding='utf-8'))
     if manifest.get('schema_version')!='business-pipeline-v1' or manifest.get('state') not in {'running','interrupted','completed'}:
         raise ValidationError('Unsupported resume source manifest')
     # Historical native and Promptfoo answers retain their recorded timing/cost.
@@ -140,7 +140,7 @@ def load_reusable_run(source,cases_path,rubrics_path,solver,judge,*,prompt_build
 
 def _snapshot(source):
     source=Path(source).resolve()
-    manifest=strict_json((source/'experiment-manifest.json').read_text())
+    manifest=strict_json((source/'experiment-manifest.json').read_text(encoding='utf-8'))
     if manifest.get('state') not in {'running','interrupted','completed'}:raise ValidationError('Invalid experiment resume state')
     inputs=source/'inputs'
     hashes=manifest.get('input_hashes')
@@ -148,7 +148,7 @@ def _snapshot(source):
     for name,expected in hashes.items():
         if Path(name).name!=name or (inputs/name).is_symlink():raise ValidationError('Invalid saved input path')
         if not (inputs/name).is_file() or sha(inputs/name)!=expected:raise ValidationError('Experiment input fingerprint mismatch')
-    cfg=strict_json((inputs/'experiment.json').read_text())
+    cfg=strict_json((inputs/'experiment.json').read_text(encoding='utf-8'))
     names=['experiment.json','cases.jsonl','rubrics.jsonl',cfg.get('judge'),*cfg.get('solvers',[])]
     if any(not isinstance(n,str) or Path(n).name!=n or n not in hashes for n in names):
         raise ValidationError('Experiment input snapshot is incomplete or has unsafe paths')
