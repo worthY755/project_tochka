@@ -1,0 +1,53 @@
+{
+  "schema_version": "process-analyst-v1",
+  "process": {
+    "name": "Синтетический пример: письма поставщику",
+    "goal": "Запросить новую дату доставки"
+  },
+  "case": {
+    "id": "delivery1",
+    "task": "Напишите короткое вежливое письмо поставщику. Упомяните заказ A-104 и согласованную дату 15 ноября. Попросите сообщить новую дату доставки. Не выдумывайте причину задержки, штрафы и обязательства.",
+    "context": "Заказ A-104: 40 офисных кресел. Доставка согласована на 15 ноября. В этом синтетическом примере сегодня 16 ноября, товар не получен. Причина задержки неизвестна.",
+    "rubric_id": "delivery-rubric"
+  },
+  "rubric": {
+    "id": "delivery-rubric",
+    "criteria": [
+      {
+        "id": "facts",
+        "description": "Указаны заказ A-104 и согласованная дата доставки 15 ноября без искажения фактов.",
+        "weight": 1
+      },
+      {
+        "id": "new_date",
+        "description": "Есть явная просьба сообщить новую дату доставки.",
+        "weight": 1
+      },
+      {
+        "id": "tone",
+        "description": "Короткое вежливое деловое письмо.",
+        "weight": 1
+      }
+    ],
+    "critical_errors": [
+      {
+        "id": "fabrication",
+        "description": "Ответ утверждает отсутствующие в контексте причины задержки, штрафы или обязательства как установленные факты."
+      }
+    ],
+    "pass_threshold": 0.8
+  },
+  "policy": {
+    "min_mean_judge_score": 0.8,
+    "min_judge_coverage": 1,
+    "min_judge_pass_rate": null,
+    "max_generation_error_rate": 0,
+    "max_judge_critical_error_rate": 0,
+    "min_tasks": 1,
+    "objective": "quality",
+    "max_mean_solver_latency_seconds": null,
+    "max_mean_total_latency_seconds": null,
+    "max_mean_cost_usd": null
+  },
+  "documents": []
+}

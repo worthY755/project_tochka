@@ -1,0 +1,17 @@
+{
+  "base_main_commit": "de5c121c38ede5309fd6042df3ff73886331b7b4",
+  "files": {
+    "tests/test_alexandra_judge.py": "1870308d810159e2086c7b3da6fd9cc5a8c093462fcba9d4519ec06c74f0dde0",
+    "nir_eval/judge_agent/__init__.py": "adf8c7f5a981a530d80a2d5f5af46c19ab072f6234bd949f8d0f665aa5b49dd1",
+    "nir_eval/judge_agent/agent.py": "93fa634f5f8f8a81fc6407ef23695e2355771a61f1a8eac1367f9ac34c0da406",
+    "nir_eval/judge_agent/__main__.py": "1cab277f104ac40d082dc5a435f4e405aa2f226a98554442fba8c0e6dae6a71d",
+    "docs/ALEXANDRA_JUDGE_DECISIONS_RU.md": "a3e60fef1c58d108aa91e91cef2a6a63ba23abd3cb37fbb16c825833c73ad858",
+    "docs/ALEXANDRA_JUDGE_VALIDATION_RU.md": "dc2ab157ae94729ef61c03dbe0b0f7fc687e5328d7fbb24696e39ec7772c46bb",
+    "docs/ALEXANDRA_JUDGE_RU.md": "bb0c0c5fd412659a631d7fb8d045253f5a2fdc3d22ca82198ef00c5eb60a0bef",
+    "examples/alexandra_judge/judge.disabled.json": "3547f40432eeadf054816e036f313636ee43d0d851d635d989c45009ef6e36f0",
+    "examples/alexandra_judge/responses.jsonl": "bf027dcf68fbff38a2faa1d97af925a14406ab81546d45e92541eeb5a49b932a",
+    "examples/alexandra_judge/card.json": "78312a5958a914e921e978b9bc8d15147831c1bcbd1f5254bd070ddf58610fec",
+    "examples/alexandra_judge/judge.local.example.json": "13e8b21fe3ce2c63f0d5ab7875bf8f5ae434fb9b8066129b3496cddade16d19c",
+    "scripts/evaluate_alexandra_judge.py": "9ba4cbaafec895ec7fd7984f527a8645ae2f7d99ced8743cd15bed02cae1752d"
+  }
+}
