@@ -112,21 +112,9 @@ docs/ORCHESTRATOR_RUNNER_IMPL_RU.md  # отчёт о принятых решен
 
 ### 4.2. Адаптер карточки → спецификации движка
 
-`card_adapter.py` превращает экспорт в входы `run_business_matrix`: cases/rubrics — напрямую; solver-конфиг — из блока задачи с конфигурациями `direct`/`cot`/`few-shot` (блоки промптов — §4.3); judge-конфиг — из отдельного `judge.json` пользователя; policy — по таблице соответствия имён. **Имена policy полей не изобретать** — сверять с фактическими полями карточки и движка:
+`card_adapter.py` превращает экспорт в входы `run_business_matrix`: cases/rubrics — напрямую; solver-конфиг — из блока задачи с конфигурациями `direct`/`cot`/`few-shot` (блоки промптов — §4.3); judge-конфиг — из отдельного `judge.json` пользователя.
 
-| Карточка (process-analyst-v1) | Движок (business-experiment-v1) |
-|---|---|
-| `min_mean_judge_score` | `min_mean_judge_score` |
-| `min_judge_coverage` | `min_judge_coverage` |
-| `min_judge_pass_rate` | `min_judge_pass_rate` |
-| `max_generation_error_rate` | `max_generation_error_rate` |
-| `max_judge_critical_error_rate` | `max_judge_critical_error_rate` |
-| `max_mean_total_latency_seconds` | `max_mean_solver_latency_seconds` (плюс учёт судейского времени по scope — см. артефакты) |
-| `max_mean_cost_usd` | `max_mean_cost_usd` |
-| `objective` | `objective` |
-| отсутствует → `null` | `min_tasks` (не выдумывать) |
-
-Отсутствующие в карточке пороги остаются `null` и в спецификации — движимая политика не дополняет их молча.
+**Policy передаётся целиком, без переименования, слияния и подстановки значений.** Схема карточки (`nir_eval/process_analyst/schema.py`, `POLICY_FIELDS`) и валидатор движка (`nir_eval/business_selection.py`, `validate_business_policy`) уже совпадают 1:1: все 10 полей, включая обязательные `min_tasks` и оба **разных** лимита времени — `max_mean_solver_latency_seconds` (время исполнителя) и `max_mean_total_latency_seconds` (исполнитель + судья). Карточка валидируется этим же валидатором ещё на этапе аналитика, поэтому адаптер обязан передать policy как есть (явные `null` сохраняются) и не добавлять и не убирать ни одного поля. Уточнение по ревью исполнителя от 16.12.2026.
 
 ### 4.3. Сборка промптов (`prompt_builder.py`)
 
@@ -170,10 +158,26 @@ class KnowledgeBase(Protocol):
 
 ## 7. CLI и конфигурация
 
+Карточка аналитика — только бизнес-контракт: подключений моделей и бюджетов она не содержит, и это её правильная граница. Подключения и бюджеты передаются **отдельным конфигом `agents.json` через `--config`** (решение по ревью исполнителя от 16.12.2026); карточка не изменяется и переподтверждения не требует.
+
+```json
+{
+  "orchestrator": {"base_url": "http://127.0.0.1:11434/v1", "api_key_env": "TOCHKA_API_KEY", "model": "…", "max_llm_calls": 16, "timeout_seconds": 180},
+  "solver": {"base_url": "…", "api_key_env": "…", "model": "…", "max_calls": 100, "repetitions": 1},
+  "judge": {"base_url": "…", "api_key_env": "…", "model": "…", "max_calls": 100, "structured_retries": 1, "max_tokens": 2048}
+}
+```
+
+Правила конфига:
+
+- **Ключи — только имена переменных окружения** (`api_key_env`), сами ключи никогда не в файлах (движок это проверяет кодом: `Credentials must use environment variables`).
+- Конфиг фиксируется в manifest прогона (хеш, provenance) — воспроизводимость без влезания в карточку.
+- Пример без ключей — `examples/agents_demo/agents.local.example.json` (по образцу `examples/alexandra_judge`).
+- Отсутствующие значения не заменяются молчаливыми дефолтами: либо явное значение, либо честное поведение по умолчанию, зафиксированное в manifest.
+
 ```bash
-python -m nir_eval.agents --card examples/agents_demo/export --output runs/agents_demo \
-  [--orchestrator-config orchestrator.local.json] [--judge-config judge.json] \
-  [--concurrency 4] [--allow-remote] [--reuse-from runs/prev]
+python -m nir_eval.agents --card examples/agents_demo/export --config agents.json \
+  --output runs/agents_demo [--concurrency 4] [--allow-remote] [--reuse-from runs/prev]
 ```
 
 Без `--allow-remote` внешние API не вызываются (как в движке). Без модели (фикстуры) CLI обязан отработать сквозной сценарий в режиме демонстрации валидации: все шаги и отказы печатаются, модельные значения — unknown.
