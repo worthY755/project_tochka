@@ -1,0 +1,11 @@
+{
+  "provider": {
+    "type": "openai-compatible",
+    "base_url": "http://127.0.0.1:11439/v1",
+    "timeout_seconds": 120
+  },
+  "model": "qwen2.5:1.5b",
+  "max_calls": 20,
+  "max_tokens": 1024,
+  "output_mode": "schema"
+}
