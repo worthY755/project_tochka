@@ -1,6 +1,6 @@
 # Агент-оркестратор
 
-Статус: **реализован в ветке `agents/orchestrator-runner`, проверен на фикстурах**; каркас — LangGraph с SQLite checkpointer. Живая модель ещё не проверена. [Реализация и проверки](../ORCHESTRATOR_RUNNER_IMPL_RU.md), [запуск и конфиги](../../nir_eval/agents/README.md).
+Статус: **реализован, смержен в main (приёмка 16.12.2026: 53/53 на Windows)**; каркас — LangGraph с SQLite checkpointer. Живая модель ещё не проверена. [Реализация и проверки](../ORCHESTRATOR_RUNNER_IMPL_RU.md), [запуск и конфиги](../../nir_eval/agents/README.md).
 
 ## Роль
 
