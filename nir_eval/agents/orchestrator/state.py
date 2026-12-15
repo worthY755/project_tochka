@@ -30,3 +30,7 @@ class AgentState(TypedDict,total=False):
     reply_metadata:dict
     reply_latency:float | None
     reply_prompt_sha256:str | None
+
+    mcp_calls:int
+    mcp_failures:int
+    mcp_recover_required:bool

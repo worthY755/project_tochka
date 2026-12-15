@@ -13,7 +13,7 @@ from .runrecord import runrecord
 
 
 def validate_plan(plan,*,validation_only=False,allow_remote=False):
-    fields(plan,('solvers','judge'))
+    fields(plan,('solvers','judge'),('rag',))
     if not isinstance(plan['solvers'],list) or not plan['solvers']:raise ValidationError('At least one solver profile required')
     judge=validate_config(plan['judge'])
     if validation_only:
@@ -27,7 +27,7 @@ def validate_plan(plan,*,validation_only=False,allow_remote=False):
     if not validation_only:validate_api_config(judge['provider'],allow_remote=allow_remote,require_key=True)
     seen=set();judge_calls=0;solver_calls=0
     for solver in plan['solvers']:
-        fields(solver,('model','provider','parameters','techniques','repetitions','max_calls'),('few_shot',))
+        fields(solver,('model','provider','parameters','techniques','repetitions','max_calls'),('few_shot','few_shot_examples','tot'))
         string(solver['model'],200)
         if solver['model'] in seen or solver['model']==judge.get('model'):raise ValidationError('Solver IDs must be unique and separate from judge')
         seen.add(solver['model'])
@@ -36,11 +36,17 @@ def validate_plan(plan,*,validation_only=False,allow_remote=False):
         validate_api_config(solver['provider'],allow_remote=allow_remote,require_key=not validation_only)
         if solver['provider'].get('type')!='openai-compatible':raise ValidationError('Only API solver profiles supported')
         techniques=solver['techniques']
-        if not isinstance(techniques,list) or not techniques or any(x not in ['direct','cot','few-shot'] for x in techniques) or len(set(techniques))!=len(techniques):
+        if not isinstance(techniques,list) or not techniques or any(x not in ['direct','cot','few-shot','rag-direct','rag-cot','tot'] for x in techniques) or len(set(techniques))!=len(techniques):
             raise ValidationError('Explicit distinct solver techniques required')
         for name in ['repetitions','max_calls']:
             if type(solver[name]) is not int or not 1<=solver[name]<=10000:raise ValidationError('Explicit positive solver budget/repetitions required')
-        for technique in techniques:technique_block(technique,solver.get('few_shot'))
+        if solver.get('few_shot_examples'):
+            from ..rag.pipeline import library
+            string(solver['few_shot_examples'],4096)
+            library(solver['few_shot_examples'])
+        for technique in techniques:
+            if technique=='few-shot' and solver.get('few_shot_examples'):continue
+            technique_block(technique,solver.get('few_shot'),tot=solver.get('tot'))
         needed=len(techniques)*solver['repetitions']
         solver_calls+=needed
         judge_calls+=needed*(1+judge.get('structured_retries',0))
@@ -64,27 +70,62 @@ class RunnerNode:
         if type(concurrency) is not int or not 1<=concurrency<=32:raise ValidationError('Concurrency must be 1–32')
         validate_plan(plan,validation_only=validation_only,allow_remote=allow_remote)
         self.export=export;self.plan=copy_json(plan);self.allow_remote=allow_remote;self.concurrency=concurrency;self.validation_only=validation_only
+        self.v2_enabled='rag' in plan or any(s.get('few_shot_examples') or s.get('tot') or any(t in ('rag-direct','rag-cot','tot') for t in s['techniques']) for s in plan['solvers'])
+        self.prepared=None
+        if self.v2_enabled:
+            from ..rag.pipeline import settings,library
+            rag_config=settings(plan.get('rag'),needs_documents=any(t.startswith('rag-') for s in plan['solvers'] for t in s['techniques']))
+            if rag_config['embeddings'] is not None:
+                if validation_only:raise ValidationError('Validation-only runs cannot invoke embedding APIs')
+                from ..rag.embeddings import EmbeddingProvider
+                EmbeddingProvider(rag_config['embeddings'],allow_remote=allow_remote)  # Preflight only, no request.
         for solver in self.plan['solvers']:
-            for technique in solver['techniques']:build_prompt(export.card,technique,solver.get('few_shot'))
+            if solver.get('few_shot_examples'):
+                for example in library(solver['few_shot_examples']):build_prompt(export.card,'few-shot',{k:example[k] for k in ('input','output')})
+            for technique in solver['techniques']:
+                if technique=='few-shot' and solver.get('few_shot_examples'):continue
+                build_prompt(export.card,technique,solver.get('few_shot'),tot=solver.get('tot'))
+
+    def profile(self,solver):
+        return self.prepared['profiles'][self.plan['solvers'].index(solver)] if self.prepared else None
 
     def solver_config(self,solver):
+        profile=self.profile(solver);example=profile['few_shot'] if profile else solver.get('few_shot')
         return {'provider':solver['provider'],'model':solver['model'],'repetitions':solver['repetitions'],'max_calls':solver['max_calls'],
-                'configurations':[{'name':'solver-base-v1-'+t,'parameters':solver['parameters'],
+                'configurations':[{'name':'solver-base-v1-'+t,'parameters':{**solver['parameters'],**({'max_tokens':solver['tot']['max_tokens']} if t=='tot' else {})},
                     **({'instruction':block} if block else {})} for t in solver['techniques']
-                    for block in [technique_block(t,solver.get('few_shot'))]]}
+                    for block in [technique_block(t,example,tot=solver.get('tot'),rag_used=profile['rag_used'] if profile else True)]]}
 
     def prompt_builder(self,solver):
         def build(case,configuration):
             if case!=self.export.case:raise ValidationError('Engine case differs from confirmed export')
-            technique=configuration['name'].removeprefix('solver-base-v1-')
-            return build_prompt(self.export.card,technique,solver.get('few_shot'))
+            technique=configuration['name'].removeprefix('solver-base-v1-');profile=self.profile(solver)
+            return build_prompt(self.export.card,technique,profile['few_shot'] if profile else solver.get('few_shot'),tot=solver.get('tot'),
+                documents=profile['documents'] if profile and technique.startswith('rag-') else None,
+                rag_used=profile['rag_used'] if profile else True)
         return build
+
+    def _load_preparation(self,root,manifest):
+        from ..rag.pipeline import signature
+        from ..rag.chunks import text_sha
+        path=root/'retrieval/prepared.json'
+        if path.is_symlink() or sha(path)!=manifest.get('retrieval_sha256'):raise ValidationError('Retrieval preparation changed')
+        prepared=read(path)
+        if prepared.get('signature')!=signature(self.export.card,self.plan) or prepared.get('card_sha256')!=digest(self.export.card):
+            raise ValidationError('Retrieval plan/card/library differs')
+        for chunk in prepared['chunks']:
+            doc=self.export.card['documents'][chunk['document_index']]
+            a,b=chunk['span']['start'],chunk['span']['end']
+            if doc['text'][a:b]!=chunk['text'] or text_sha(chunk['text'])!=chunk['sha256']:raise ValidationError('Invalid source span/hash')
+        self.prepared=prepared
 
     def validate_source(self,source,*,cache=False):
         """Check saved inputs and exact requested prompts before reusing evidence."""
         from ...business.schema import load_jsonl
         from ...resume import load_reusable_run
         root=Path(source).resolve();manifest=read(root/'experiment-manifest.json')
+        if self.v2_enabled:self._load_preparation(root,manifest)
+        elif manifest.get('retrieval_sha256'):raise ValidationError('Source requires a v2 retrieval plan')
         names=[f'solver-{i:03d}' for i in range(len(self.plan['solvers']))]
         if manifest.get('planned_runs')!=names or manifest.get('state') not in {'running','interrupted','completed'}:
             raise ValidationError('Source experiment plan/state differs')
@@ -121,8 +162,32 @@ class RunnerNode:
         if root==self.export.source or root.is_relative_to(self.export.source):raise ValidationError('Runner output must be outside analyst export')
         source=Path(reuse_from).resolve() if reuse_from else None
         if source and (root==source or root.is_relative_to(source)):raise ValidationError('Resume output must be outside source')
+        cache=self.plan.get('rag',{}).get('cache_dir') if isinstance(self.plan.get('rag'),dict) else None
+        if cache:
+            cache=Path(cache).resolve()
+            if cache==self.export.source or cache.is_relative_to(self.export.source) or source and (cache==source or cache.is_relative_to(source)):
+                raise ValidationError('Shared embedding cache must be outside analyst export and resume source')
         if source:self.validate_source(source)
         root.mkdir(parents=True,exist_ok=False);inputs=root/'inputs';inputs.mkdir()
+        if self.v2_enabled:
+            if source:
+                import shutil
+                (root/'retrieval').mkdir()
+                for path in (source/'retrieval').glob('library-*.json'):shutil.copyfile(path,root/'retrieval'/path.name)
+                self.prepared=copy_json(self.prepared)
+                self.prepared['rag'].update(reused_source_calls=self.prepared['rag']['calls'],calls=0,reused_preparation=True)
+                write(root/'retrieval/prepared.json',self.prepared)
+            else:
+                from ..rag.pipeline import Preparation
+                preparation=None
+                try:
+                    preparation=Preparation(self.export.card,self.plan,root/'retrieval',allow_remote=self.allow_remote,validation_only=self.validation_only)
+                    self.prepared=preparation.run()
+                except BaseException as exc:
+                    write(root/'experiment-manifest.json',{'state':'interrupted','phase':'retrieval','failure_type':type(exc).__name__,'validation_only':self.validation_only,
+                        'rag':{'calls':preparation.provider.calls if preparation and preparation.provider else 0,'cost_usd':None,
+                               'call_scope':'embedding API attempts including failed/local cooldown refusals'}})
+                    raise
         for name,value in [('cases.jsonl',self.export.case),('rubrics.jsonl',self.export.rubric),('policy.json',self.export.policy)]:write(inputs/name,value)
         write(inputs/'judge.json',self.plan['judge']);names=[];specs=[]
         for index,solver in enumerate(self.plan['solvers']):
@@ -138,12 +203,26 @@ class RunnerNode:
         write(inputs/'experiment.json',{'schema_version':1,'solvers':[n+'.json' for n in names],'judge':'judge.json','policy':self.export.policy})
         manifest={'state':'running','planned_runs':names,'runs':[],'started_at_utc':now(),'validation_only':self.validation_only,
                   'input_hashes':{p.name:sha(p) for p in inputs.iterdir()},'card_sha256':digest(self.export.card)}
+        manifest['configurations']=[{'model':solver['model'],'technique':t,'expensive':False,'rag_used':False,'retrieval_method':None,
+            'few_shot_source':'explicit' if t=='few-shot' else None,'few_shot_similarity':None}
+            for solver in self.plan['solvers'] for t in solver['techniques']]
+        if self.prepared is not None:
+            manifest.update(retrieval_sha256=sha(root/'retrieval/prepared.json'),rag=self.prepared['rag'],documents=self.prepared['documents'],token_count_basis=self.prepared['token_count_basis'],
+                configurations=[{'model':solver['model'],'technique':t,'expensive':t=='tot','rag_used':profile['rag_used'] and t.startswith('rag-'),
+                    'retrieval_method':self.prepared['rag']['retrieval_method'] if profile['rag_used'] and t.startswith('rag-') else None,
+                    'few_shot_source':profile['few_shot_source'] if t=='few-shot' else None,
+                    'few_shot_similarity':profile['few_shot_similarity'] if t=='few-shot' else None,
+                    'few_shot_retrieval_method':profile['few_shot_retrieval_method'] if t=='few-shot' else None}
+                    for solver,profile in zip(self.plan['solvers'],self.prepared['profiles']) for t in solver['techniques']])
         write(root/'experiment-manifest.json',manifest)
         try:
             if self.validation_only:
                 # Inject an explicitly labelled scheduler; no provider is invoked.
                 run_business_matrix(specs,max_concurrency=self.concurrency,scheduler=validation_scheduler)
             else:run_business_matrix(specs,max_concurrency=self.concurrency)
+            if self.prepared is not None:
+                from ..rag.citations import write_diagnostics
+                manifest['citation_diagnostics']=write_diagnostics(root,self.prepared)
             manifest.update(state='completed',runs=names,completed_at_utc=now());write(root/'experiment-manifest.json',manifest)
         except BaseException as exc:
             manifest.update(state='interrupted',runs=[n for n in names if (root/n/'manifest.json').exists()],failure_type=type(exc).__name__)

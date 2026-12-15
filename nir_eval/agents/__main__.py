@@ -32,7 +32,7 @@ def main(argv=None):
     try:
         export=load_export(args.card)  # Always before transport creation or any network.
         raw_config=read(args.config) if args.config else None
-        cfg=normalize_config(raw_config) if raw_config is not None else None
+        cfg=normalize_config(raw_config,base=Path(args.config).parent) if raw_config is not None else None
         validation=args.demo or cfg is None
         plan=demo_plan() if validation else copy_json(cfg['runner']) if cfg else None
         if plan is None:raise ValidationError('Provide --config with an explicit runner plan')
@@ -56,6 +56,10 @@ def main(argv=None):
         runner=RunnerNode(export,plan,allow_remote=args.allow_remote,concurrency=args.concurrency,validation_only=validation)
         if reuse:runner.validate_source(reuse)
         llm=ValidationRouter() if validation else ConfiguredRouter(orch,args.allow_remote)
+        mcp=None
+        if cfg and cfg.get('mcp',{}).get('servers'):
+            from .orchestrator.mcp import MCPManager
+            mcp=MCPManager(**cfg['mcp'])
         output.mkdir(parents=True,exist_ok=False)
         snapshots=output/'analyst-export';snapshots.mkdir()
         for name,value in [('task_card.json',export.card),('cases.jsonl',export.case),('rubrics.jsonl',export.rubric),('policy.json',export.policy),('confirmation.json',export.confirmation)]:write(snapshots/name,value)
@@ -67,11 +71,15 @@ def main(argv=None):
                         'max_new_judge_calls':0 if validation else slots*(1+plan['judge'].get('structured_retries',0)),
                         'max_orchestrator_api_calls':0 if validation else orch['max_calls'],'concurrency':args.concurrency,
                         'resume_may_reuse_verified_results':reuse is not None}
+        if runner.v2_enabled:
+            profile=plan.get('rag',{}).get('embeddings')
+            execution_plan['rag']={'max_calls':profile['max_calls'] if profile else 0,'calls':None,'scope':'separate embedding API attempts'}
+        if mcp is not None:execution_plan['mcp']={'max_mcp_calls':mcp.max_calls,'mcp_calls':None}
         from ..provenance import source_hashes
-        from .orchestrator.prompts import PROMPT_SHA256
+        from .orchestrator.prompts import PROMPT_SHA256,PROMPT_SHA256_V2
         manifest={'schema_version':'agents-orchestration-v1','state':'running','validation_only':validation,
                   'card_sha256':digest(export.card),'agents_config_sha256':sha(output/'agents-config.json'),
-                  'orchestrator_prompt_sha256':PROMPT_SHA256,'code_sha256':source_hashes(),
+                  'orchestrator_prompt_sha256':PROMPT_SHA256_V2 if mcp is not None else PROMPT_SHA256,'code_sha256':source_hashes(),
                   'runtime':{'python':platform.python_version(),'platform':platform.platform(),
                              **{name:version(name) for name in ['langgraph','langgraph-checkpoint','langgraph-checkpoint-sqlite']}},
                   'execution_plan':execution_plan,
@@ -83,14 +91,18 @@ def main(argv=None):
         print(canonical({'phase':'plan','validation_only':validation,**execution_plan}),flush=True)
         try:
             result=execute_graph(export,runner,llm,output,knowledge=knowledge,
-                max_steps=12 if validation else orch['max_steps'],max_calls=12 if validation else orch['max_calls'],reuse_from=reuse,
+                max_steps=12 if validation else orch['max_steps'],max_calls=12 if validation else orch['max_calls'],reuse_from=reuse,mcp=mcp,
                 on_decision=lambda row:print(canonical({'step':row['step'],'phase':row['phase'],
                     'tool':(row['tool_call'] or {}).get('name'),'result':row['result']}),flush=True))
         except BaseException as exc:
             manifest.update(state='interrupted',failure_type=type(exc).__name__)
+            if mcp is not None:manifest['mcp']=mcp.summary()
             write(output/'orchestration-manifest.json',manifest)
             raise
         manifest.update(state=result['status'],result_sha256=sha(output/'result.json'))
+        if mcp is not None:manifest['mcp']=mcp.summary()
+        if runner.prepared is not None:
+            manifest['rag']=runner.prepared['rag'];manifest['token_count_basis']=runner.prepared['token_count_basis']
         write(output/'orchestration-manifest.json',manifest)
         print(canonical({'status':result['status'],'output':str(output),'selection_status':(result['selection'] or {}).get('status'),
                          'actual_orchestrator_calls':result['model_calls']}))

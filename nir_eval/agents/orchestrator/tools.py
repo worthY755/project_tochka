@@ -1,4 +1,4 @@
-"""Exactly five gates. Tool outcomes, never model prose, determine graph edges."""
+"""Five business gates and an optional MCP gate; validated outcomes route the graph."""
 from pathlib import Path
 from ...business.schema import ValidationError,fields,string,digest,canonical
 from ..common import copy_json,write,now
@@ -8,7 +8,7 @@ from ..knowledge import validate_entry,validate_search_result
 TOOL_NAMES=('validate_and_forward','search_knowledge','run_selection','recover','finish')
 
 
-def definitions():
+def definitions(mcp=None):
     obj=lambda p:{'type':'object','properties':p,'required':list(p),'additionalProperties':False}
     specs={
       'validate_and_forward':obj({'target':{'type':'string','enum':['selector','runner','judge']},'payload':{'type':'object'}}),
@@ -17,12 +17,16 @@ def definitions():
       'recover':obj({'failure':obj({'stage':{'type':'string'},'error':{'type':'string'}})}),
       'finish':obj({'summary':{'type':'string'}}),
     }
-    return [{'type':'function','function':{'name':name,'description':name.replace('_',' '),'parameters':specs[name]}} for name in TOOL_NAMES]
+    names=TOOL_NAMES
+    if mcp is not None and mcp.servers:
+        names=(*names,'mcp_call')
+        specs['mcp_call']=obj({'server':{'type':'string','enum':list(mcp.servers)},'tool':{'type':['string','null'],'description':'Advertised tool name; null discovers the catalog'},'arguments':{'type':'object'}})
+    return [{'type':'function','function':{'name':name,'description':name.replace('_',' '),'parameters':specs[name]}} for name in names]
 
 
 class ToolEnvironment:
-    def __init__(self,export,runner,output,knowledge,*,reuse_from=None):
-        self.export=export;self.runner=runner;self.output=Path(output);self.knowledge=knowledge;self.reuse_from=reuse_from
+    def __init__(self,export,runner,output,knowledge,*,reuse_from=None,mcp=None):
+        self.export=export;self.runner=runner;self.output=Path(output);self.knowledge=knowledge;self.reuse_from=reuse_from;self.mcp=mcp
 
     def _card(self,value):
         if value!=self.export.card_ref():raise ValidationError('Card reference does not match confirmed export')
@@ -30,10 +34,29 @@ class ToolEnvironment:
         fields(value,('output_path',));string(value['output_path'],4096)
         if not state.get('runner_complete') or state.get('run_ref')!=value:raise ValidationError('Run is not finished or reference differs')
 
+    def _mcp_call(self,state,args):
+        from .mcp import MCPError
+        try:
+            if state.get('mcp_recover_required'):raise ValidationError('Call recover before retrying MCP')
+            fields(args,('server','tool','arguments'))
+            result=self.mcp.call(args['server'],args['tool'],args['arguments'])
+            state.update(mcp_calls=self.mcp.calls,mcp_failures=0)
+            if state.get('failure',{} ) and state['failure']['stage']=='mcp':state['failure']=None
+            return {'ok':True,'route':'llm','code':'mcp_result','data':result}
+        except (ValidationError,MCPError) as exc:
+            state['mcp_calls']=self.mcp.calls;state['mcp_failures']=state.get('mcp_failures',0)+1
+            code=exc.code if isinstance(exc,MCPError) else 'mcp_validation_error'
+            state['failure']={'stage':'mcp','error':code}
+            if state['mcp_failures']>=3:state['mcp_recover_required']=True
+            return {'ok':False,'route':'llm','code':'mcp_recovery_required' if state.get('mcp_recover_required') else code,
+                'failure':state['failure'],'errors':[str(exc)] if isinstance(exc,ValidationError) else None,
+                'details':getattr(exc,'details',None),'mcp_calls':self.mcp.calls}
+
     def dispatch(self,state,call):
         try:
             if not isinstance(call,dict) or call.get('invalid_arguments'):raise ValidationError('Invalid tool-call JSON')
             name=call.get('name');args=call.get('arguments')
+            if name=='mcp_call' and self.mcp is not None:return self._mcp_call(state,args)
             if name not in TOOL_NAMES:raise ValidationError('Unknown tool')
             if name=='validate_and_forward':
                 fields(args,('target','payload'));target=args['target'];payload=args['payload']
@@ -80,6 +103,9 @@ class ToolEnvironment:
                 if not failure or args['failure']!=failure:raise ValidationError('Recovery must refer to the current recorded failure')
                 counts=state.setdefault('recover_counts',{});stage=failure['stage'];counts[stage]=counts.get(stage,0)+1
                 if counts[stage]>2:return {'ok':False,'route':'fallback','code':'recovery_limit'}
+                if stage=='mcp':
+                    state.update(mcp_recover_required=False,mcp_failures=0)
+                    return {'ok':True,'route':'llm','code':'inspect_mcp_failure_then_retry_within_budget','failure':failure}
                 if stage=='runner':
                     return {'ok':True,'route':'llm','code':'explicit_resume_required','action':'report_unknown_or_start_a_new_authorized_resume'}
                 return {'ok':True,'route':'llm','code':'retry_valid_tool','failure':failure}
