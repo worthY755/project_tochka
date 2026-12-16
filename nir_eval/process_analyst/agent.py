@@ -8,7 +8,7 @@ import math
 import time
 
 from ..business.schema import ValidationError, canonical, digest, fields, strict_json, string
-from ..providers import ProviderError
+from ..providers import ProviderError, ProviderUnavailable
 from .requirements import RequirementGuard
 from .schema import (CARD_VERSION, POLICY_FIELDS, copy_json, render_review,
                      response_schema, solver_case, validate_card, validate_documents)
@@ -199,11 +199,18 @@ class Analyst:
                 if math.isfinite(cost) and cost >= 0:
                     call['cost_usd'] = cost
             data = self._parse(reply.text)
-        except ProviderError as exc:
+        except ProviderUnavailable as exc:
+            # str(exc) here is a safe engine-generated code (api_429,
+            # api_connection_unavailable, api_cooldown_active, ...): it never
+            # contains provider response text or credentials, so it is shown.
             call['status'] = 'provider_error'
-            # Surface the engine's safe error code (api_429, api_connection_unavailable, …);
-            # credentials are redacted by the transport, so the cause is safe to show.
             raise AnalystError('Ошибка API (' + str(exc) + '). Запрос мог потратить лимит; '
+                               'автоматического повтора нет — введите /retry для повторной попытки.') from None
+        except ProviderError:
+            # Arbitrary provider errors may contain private response details;
+            # only the safe category is shown, never the message itself.
+            call['status'] = 'provider_error'
+            raise AnalystError('Ошибка API (provider_error). Запрос мог потратить лимит; '
                                'автоматического повтора нет — введите /retry для повторной попытки.') from None
         except (ValueError, TypeError, AttributeError, RecursionError):
             call['status'] = 'invalid_response'
