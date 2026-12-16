@@ -20,7 +20,7 @@ def main(argv=None):
     parser.add_argument('--document', type=Path, action='append', default=[], help='Явно переданный UTF-8 текст; можно повторять')
     parser.add_argument('--max-calls', type=int, default=12)
     parser.add_argument('--max-tokens', type=int, default=4096)
-    parser.add_argument('--timeout', type=float, default=90)
+    parser.add_argument('--timeout', type=float, default=240)
     parser.add_argument('--output-mode', choices=['json', 'schema', 'prompt'], default='json',
                         help='json — JSON mode; schema — если API поддерживает JSON Schema; prompt — только инструкция')
     args = parser.parse_args(argv)

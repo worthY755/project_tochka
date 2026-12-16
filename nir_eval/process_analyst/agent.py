@@ -199,9 +199,12 @@ class Analyst:
                 if math.isfinite(cost) and cost >= 0:
                     call['cost_usd'] = cost
             data = self._parse(reply.text)
-        except ProviderError:
+        except ProviderError as exc:
             call['status'] = 'provider_error'
-            raise AnalystError('Ошибка API. Запрос мог потратить лимит; автоматического повтора нет.') from None
+            # Surface the engine's safe error code (api_429, api_connection_unavailable, …);
+            # credentials are redacted by the transport, so the cause is safe to show.
+            raise AnalystError('Ошибка API (' + str(exc) + '). Запрос мог потратить лимит; '
+                               'автоматического повтора нет — введите /retry для повторной попытки.') from None
         except (ValueError, TypeError, AttributeError, RecursionError):
             call['status'] = 'invalid_response'
             raise AnalystError('Ответ аналитика не прошёл проверку структуры. Автоматического повтора нет.') from None
