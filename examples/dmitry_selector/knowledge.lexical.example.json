@@ -1,0 +1,7 @@
+{
+  "threshold": null,
+  "max_age_seconds": null,
+  "top_k": 20,
+  "rrf_k": 60,
+  "embeddings": null
+}
