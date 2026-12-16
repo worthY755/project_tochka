@@ -22,7 +22,14 @@ class ToolCallingProvider(NativeProvider):
     def __init__(self,config,allow_remote=False):
         if config.get('type')!='openai-compatible':raise ValidationError('Orchestrator requires an API provider')
         local=validate_api_config(config,allow_remote=allow_remote,require_key=False)
-        self.config=dict(config);self.api_key=os.environ.get(config.get('api_key_env','NIR_API_KEY'),'')
+        env_name=config.get('api_key_env','NIR_API_KEY')
+        self.config=dict(config);self.api_key=os.environ.get(env_name,'')
+        if not self.api_key and not local:
+            # Same Go fallback as the native transport: env var first, then the
+            # locally saved OpenCode Go key for the Go endpoint. Never logged.
+            from ...credentials import GO_BASE_URL,GO_KEY_ENV,saved_go_key
+            if env_name==GO_KEY_ENV and config.get('base_url','').rstrip('/')==GO_BASE_URL:
+                self.api_key=saved_go_key() or ''
         if not local and not self.api_key:raise ValidationError('Orchestrator API key must be supplied in its configured environment variable')
         self.session_id=str(uuid.uuid4());self.blocked_until=0
         self.url=config['base_url'].rstrip('/')+'/chat/completions'

@@ -1,0 +1,61 @@
+{
+  "orchestrator": {
+    "base_url": "https://opencode.ai/inference/go/openai/v1",
+    "api_key_env": "OPENCODE_GO_API_KEY",
+    "model": "qwen3.8-flash",
+    "max_llm_calls": 16,
+    "max_steps": 12,
+    "timeout_seconds": 120,
+    "parameters": {"temperature": 0, "max_tokens": 1024}
+  },
+  "solvers": [
+    {
+      "base_url": "https://opencode.ai/inference/go/openai/v1",
+      "api_key_env": "OPENCODE_GO_API_KEY",
+      "model": "qwen3.7-plus",
+      "max_calls": 6,
+      "repetitions": 1,
+      "parameters": {"temperature": 0, "max_tokens": 1536},
+      "techniques": ["rag-direct", "rag-cot"]
+    },
+    {
+      "base_url": "https://opencode.ai/inference/go/openai/v1",
+      "api_key_env": "OPENCODE_GO_API_KEY",
+      "model": "deepseek-v4.1-flash",
+      "max_calls": 6,
+      "repetitions": 1,
+      "parameters": {"temperature": 0, "max_tokens": 2048},
+      "techniques": ["rag-direct", "rag-cot"]
+    }
+  ],
+  "judge": {
+    "base_url": "https://opencode.ai/inference/go/openai/v1",
+    "api_key_env": "OPENCODE_GO_API_KEY",
+    "model": "qwen3.8-max",
+    "max_calls": 12,
+    "max_tokens": 4096,
+    "structured_retries": 1,
+    "timeout_seconds": 180
+  },
+  "rag": {
+    "threshold_tokens": 1000,
+    "chunk_tokens": 700,
+    "overlap_fraction": 0.15,
+    "top_k": 4,
+    "rrf_k": 60,
+    "max_context_tokens": 3000,
+    "cache_dir": "rag-cache",
+    "embeddings": {
+      "provider": {
+        "type": "openai-compatible",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "api_key_env": "OPENCODE_GO_API_KEY",
+        "timeout_seconds": 60
+      },
+      "model": "qwen3-embedding-8b",
+      "model_version": "go-current",
+      "max_calls": 20
+    }
+  },
+  "mcp_servers": []
+}

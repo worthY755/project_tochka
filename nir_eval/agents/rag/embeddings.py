@@ -32,7 +32,14 @@ class EmbeddingProvider(NativeProvider):
         local=validate_api_config(provider,allow_remote=allow_remote,require_key=False)
         self.config=dict(provider);self.model=config['model'];self.model_version=config['model_version']
         self.max_calls=config['max_calls'];self.calls=0;self.journal=Path(journal) if journal else None
-        self.api_key=os.environ.get(provider.get('api_key_env','NIR_API_KEY'),'')
+        env_name=provider.get('api_key_env','NIR_API_KEY')
+        self.api_key=os.environ.get(env_name,'')
+        if not self.api_key and not local:
+            # Same Go fallback as the native transport: env var first, then the
+            # locally saved OpenCode Go key for the Go endpoint. Never logged.
+            from ...credentials import GO_BASE_URL,GO_KEY_ENV,saved_go_key
+            if env_name==GO_KEY_ENV and provider.get('base_url','').rstrip('/')==GO_BASE_URL:
+                self.api_key=saved_go_key() or ''
         if not local and not self.api_key:raise ValidationError('Embedding key must be supplied through api_key_env')
         self.session_id=str(uuid.uuid4());self.blocked_until=0
         self.url=provider['base_url'].rstrip('/')+'/embeddings'
