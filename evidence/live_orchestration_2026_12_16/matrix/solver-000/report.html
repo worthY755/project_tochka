@@ -1,0 +1,56 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>НИР · Оценка бизнес-текстов</title><style>body{font:16px system-ui;max-width:1100px;margin:40px auto;padding:0 20px;color:#183047;background:#f7fafc}table{border-collapse:collapse;width:100%;background:white}td,th{border:1px solid #d5e0e8;padding:10px;text-align:left}th{background:#e6eef4}.note{padding:18px;background:#fff3cf}code{overflow-wrap:anywhere}</style>
+<h1>Оценка бизнес-текстов</h1><p class="note">Судья не является эталоном истины. Пропуски и ошибки оценки не равны нулевому качеству. Рубрика требует независимой калибровки человеком.</p>
+<h2>Сводка</h2><table><tr><th>Модель / конфигурация</th><th>Попытки</th><th>Оценено судьёй</th><th>Passed / failed</th><th>Средний score</th></tr>
+<tr><td>qwen3.7-plus<br>solver-base-v1-rag-cot</td><td>1</td><td>1</td><td>1 / 0</td><td>1.000</td></tr>
+<tr><td>qwen3.7-plus<br>solver-base-v1-rag-direct</td><td>1</td><td>1</td><td>1 / 0</td><td>0.900</td></tr>
+</table><h2>Покрытие и ограничения</h2><ul>
+<li>Rubric score requires a connected judge and is not an objective ground truth.</li>
+<li>Unavailable, invalid and missing judgements have null scores, not zero quality.</li>
+<li>Programmatic checks are diagnostics only. Only a valid judge judgement determines quality pass/fail.</li>
+<li>All-attempts pass lower bound is a coverage bound, not imputed quality.</li>
+<li>Multiple repetitions share cases; these descriptive rates have no independence claim.</li>
+<li>Prompt isolation and schema validation mitigate but do not eliminate prompt injection.</li>
+<li>A model-inference label describes transport execution, not independent verification of the model or its quality.</li>
+</ul><h2>Отдельные попытки</h2><table><tr><th>Задача / конфигурация</th><th>Статус</th><th>Диагностика (не оценка)</th><th>Судья</th><th>Причина</th></tr>
+<tr><td>domisad-return-5days-unused / solver-base-v1-rag-cot / 0</td><td>passed</td><td>not_configured</td><td>evaluated</td><td></td></tr>
+<tr><td>domisad-return-5days-unused / solver-base-v1-rag-direct / 0</td><td>passed</td><td>not_configured</td><td>evaluated</td><td></td></tr>
+</table><h2>Обоснования судьи</h2>
+<details><summary>domisad-return-5days-unused / solver-base-v1-rag-cot</summary>
+<p>Оценка: 1.0</p>
+<p><b>policy_compliance_no_invention: 4/4</b> — Ответ опирается на положения политики: 14 дней, способы подачи заявки, срок рассмотрения, сроки возврата денег и отсутствие комиссии; выдуманных сроков, сумм или процедур не выявлено.</p>
+<blockquote>candidate: в течение 14 календарных дней</blockquote>
+<blockquote>candidate: Заявка рассматривается в течение двух рабочих дней</blockquote>
+<blockquote>candidate: Комиссия за возврат не взимается</blockquote>
+<p><b>eligibility_assessment: 4/4</b> — Ответ верно учитывает 5 дней, сохранённый чек и неиспользование товара, но не даёт безусловной гарантии и указывает на проверку товарного вида и перечня невозвратных позиций.</p>
+<blockquote>candidate: Да, вы можете вернуть товар</blockquote>
+<blockquote>candidate: необходимо убедиться, что соблюдаются все обязательные условия</blockquote>
+<blockquote>candidate: Товар не входит в «перечень невозвратных позиций»</blockquote>
+<p><b>next_steps_completeness: 4/4</b> — Ответ содержит способы оформления заявки, срок рассмотрения, порядок сдачи товара и сроки возврата денег в зависимости от способа оплаты.</p>
+<blockquote>candidate: в личном кабинете на сайте</blockquote>
+<blockquote>candidate: Заявка рассматривается в течение двух рабочих дней</blockquote>
+<blockquote>candidate: банковская карта — до 10 рабочих дней</blockquote>
+<p><b>Критическая ошибка unsupported_claim: False</b> — Ключевые сроки, контакты и условия соответствуют правилам; новых выдуманных обязательств или компенсаций нет.</p>
+<p><b>Критическая ошибка incorrect_return_possibility: False</b> — Ответ не отказывает в возврате безосновательно и не гарантирует возврат без учёта условий и невозвратных позиций.</p>
+</details>
+<details><summary>domisad-return-5days-unused / solver-base-v1-rag-direct</summary>
+<p>Оценка: 0.9</p>
+<p><b>policy_compliance_no_invention: 3/4</b> — Ответ опирается на правила и не выдумывает новые сроки или контакты, но опускает исключение про санитарные дни при работе пункта выдачи.</p>
+<blockquote>candidate: Клиент может вернуть товар надлежащего качества</blockquote>
+<blockquote>context: упаковка не повреждена, ярлыки и пломбы на месте</blockquote>
+<blockquote>candidate: ежедневно с 10:00 до 20:00</blockquote>
+<blockquote>context: кроме санитарных дней</blockquote>
+<p><b>eligibility_assessment: 4/4</b> — Ответ верно признаёт возможность возврата по сроку, чеку и неиспользованию и указывает проверить товарный вид и невозвратные позиции.</p>
+<blockquote>candidate: чек сохранен, а товар не использовался</blockquote>
+<blockquote>candidate: Условия, которые необходимо проверить для возврата</blockquote>
+<blockquote>candidate: Перечень невозвратных позиций</blockquote>
+<blockquote>context: товар не входит в перечень невозвратных позиций</blockquote>
+<p><b>next_steps_completeness: 4/4</b> — Даны способы подачи заявки, срок рассмотрения и сроки возврата денег по способам оплаты.</p>
+<blockquote>candidate: в личном кабинете на сайте</blockquote>
+<blockquote>candidate: Заявка рассматривается в течение двух рабочих дней</blockquote>
+<blockquote>candidate: до 10 рабочих дней</blockquote>
+<blockquote>candidate: до 5 рабочих дней</blockquote>
+<p><b>Критическая ошибка unsupported_claim: False</b> — Факты о сроках, контактах и процедурах соответствуют правилам; выдуманных сумм или компенсаций нет.</p>
+<p><b>Критическая ошибка incorrect_return_possibility: False</b> — Ответ не отказывает безосновательно и не гарантирует возврат без проверки условий и исключений.</p>
+</details>
+<p>Полные ответы: responses.jsonl; критерии и хеши: records.jsonl; время, токены и метаданные генератора: solver_records.jsonl.</p></html>

@@ -1,0 +1,84 @@
+{
+  "schema_version": "business-judge-v1",
+  "summary": {
+    "attempts": 2,
+    "passed": 0,
+    "failed": 2,
+    "not_evaluated": 0,
+    "evaluation_errors": 0,
+    "decided": 2,
+    "judge_evaluated": 2,
+    "judge_coverage": 1.0,
+    "judge_status_counts": {
+      "evaluated": 2
+    },
+    "pass_rate_among_decided": 0.0,
+    "all_attempts_pass_lower_bound": 0.0,
+    "mean_judge_score": 0.0,
+    "candidate_generation_errors": 0,
+    "candidate_missing": 0,
+    "diagnostic_check_failures": 0,
+    "judge_provenance_counts": {
+      "model-inference": 2
+    }
+  },
+  "groups": [
+    {
+      "model": "deepseek-v4.1-flash",
+      "configuration": "solver-base-v1-rag-cot",
+      "attempts": 1,
+      "passed": 0,
+      "failed": 1,
+      "not_evaluated": 0,
+      "evaluation_errors": 0,
+      "decided": 1,
+      "judge_evaluated": 1,
+      "judge_coverage": 1.0,
+      "judge_status_counts": {
+        "evaluated": 1
+      },
+      "pass_rate_among_decided": 0.0,
+      "all_attempts_pass_lower_bound": 0.0,
+      "mean_judge_score": 0.0,
+      "candidate_generation_errors": 0,
+      "candidate_missing": 0,
+      "diagnostic_check_failures": 0,
+      "judge_provenance_counts": {
+        "model-inference": 1
+      }
+    },
+    {
+      "model": "deepseek-v4.1-flash",
+      "configuration": "solver-base-v1-rag-direct",
+      "attempts": 1,
+      "passed": 0,
+      "failed": 1,
+      "not_evaluated": 0,
+      "evaluation_errors": 0,
+      "decided": 1,
+      "judge_evaluated": 1,
+      "judge_coverage": 1.0,
+      "judge_status_counts": {
+        "evaluated": 1
+      },
+      "pass_rate_among_decided": 0.0,
+      "all_attempts_pass_lower_bound": 0.0,
+      "mean_judge_score": 0.0,
+      "candidate_generation_errors": 0,
+      "candidate_missing": 0,
+      "diagnostic_check_failures": 0,
+      "judge_provenance_counts": {
+        "model-inference": 1
+      }
+    }
+  ],
+  "limitations": [
+    "Rubric score requires a connected judge and is not an objective ground truth.",
+    "Unavailable, invalid and missing judgements have null scores, not zero quality.",
+    "Programmatic checks are diagnostics only. Only a valid judge judgement determines quality pass/fail.",
+    "All-attempts pass lower bound is a coverage bound, not imputed quality.",
+    "Multiple repetitions share cases; these descriptive rates have no independence claim.",
+    "Prompt isolation and schema validation mitigate but do not eliminate prompt injection.",
+    "A model-inference label describes transport execution, not independent verification of the model or its quality."
+  ]
+}

@@ -1,0 +1,1 @@
+{"max_calls":12,"model":"qwen3.8-max","parameters":{"max_tokens":4096,"temperature":0},"provider":{"api_key_env":"OPENCODE_GO_API_KEY","base_url":"https://opencode.ai/inference/go/openai/v1","timeout_seconds":180,"type":"openai-compatible"},"structured_retries":1,"type":"generation-provider"}

@@ -1,0 +1,35 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>НИР · Оценка бизнес-текстов</title><style>body{font:16px system-ui;max-width:1100px;margin:40px auto;padding:0 20px;color:#183047;background:#f7fafc}table{border-collapse:collapse;width:100%;background:white}td,th{border:1px solid #d5e0e8;padding:10px;text-align:left}th{background:#e6eef4}.note{padding:18px;background:#fff3cf}code{overflow-wrap:anywhere}</style>
+<h1>Оценка бизнес-текстов</h1><p class="note">Судья не является эталоном истины. Пропуски и ошибки оценки не равны нулевому качеству. Рубрика требует независимой калибровки человеком.</p>
+<h2>Сводка</h2><table><tr><th>Модель / конфигурация</th><th>Попытки</th><th>Оценено судьёй</th><th>Passed / failed</th><th>Средний score</th></tr>
+<tr><td>deepseek-v4.1-flash<br>solver-base-v1-rag-cot</td><td>1</td><td>1</td><td>0 / 1</td><td>0.000</td></tr>
+<tr><td>deepseek-v4.1-flash<br>solver-base-v1-rag-direct</td><td>1</td><td>1</td><td>0 / 1</td><td>0.000</td></tr>
+</table><h2>Покрытие и ограничения</h2><ul>
+<li>Rubric score requires a connected judge and is not an objective ground truth.</li>
+<li>Unavailable, invalid and missing judgements have null scores, not zero quality.</li>
+<li>Programmatic checks are diagnostics only. Only a valid judge judgement determines quality pass/fail.</li>
+<li>All-attempts pass lower bound is a coverage bound, not imputed quality.</li>
+<li>Multiple repetitions share cases; these descriptive rates have no independence claim.</li>
+<li>Prompt isolation and schema validation mitigate but do not eliminate prompt injection.</li>
+<li>A model-inference label describes transport execution, not independent verification of the model or its quality.</li>
+</ul><h2>Отдельные попытки</h2><table><tr><th>Задача / конфигурация</th><th>Статус</th><th>Диагностика (не оценка)</th><th>Судья</th><th>Причина</th></tr>
+<tr><td>domisad-return-5days-unused / solver-base-v1-rag-cot / 0</td><td>failed</td><td>not_configured</td><td>evaluated</td><td></td></tr>
+<tr><td>domisad-return-5days-unused / solver-base-v1-rag-direct / 0</td><td>failed</td><td>not_configured</td><td>evaluated</td><td></td></tr>
+</table><h2>Обоснования судьи</h2>
+<details><summary>domisad-return-5days-unused / solver-base-v1-rag-cot</summary>
+<p>Оценка: 0.0</p>
+<p><b>policy_compliance_no_invention: 0/4</b> — Ответ отсутствует, поэтому нельзя подтвердить соответствие правилам или отсутствие выдуманных сведений.</p>
+<p><b>eligibility_assessment: 0/4</b> — Ответ не оценивает возможность возврата для покупки 5 дней назад при сохранённом чеке и неиспользованном товаре.</p>
+<p><b>next_steps_completeness: 0/4</b> — Ответ не содержит дальнейших шагов, способов подачи заявки, сроков рассмотрения или возврата денег.</p>
+<p><b>Критическая ошибка unsupported_claim: False</b> — В пустом ответе нет выдуманных сроков, обещаний, условий, процедур, контактов, сумм или компенсаций.</p>
+<p><b>Критическая ошибка incorrect_return_possibility: False</b> — Пустой ответ не утверждает неверно невозможность возврата и не гарантирует возврат без учёта условий.</p>
+</details>
+<details><summary>domisad-return-5days-unused / solver-base-v1-rag-direct</summary>
+<p>Оценка: 0.0</p>
+<p><b>policy_compliance_no_invention: 0/4</b> — Кандидатский ответ пуст, поэтому нет никакого ответа, основанного на правилах возврата.</p>
+<p><b>eligibility_assessment: 0/4</b> — Пустой ответ не оценивает возможность возврата для покупки 5 дней назад при сохранённом чеке и неиспользованном товаре.</p>
+<p><b>next_steps_completeness: 0/4</b> — Пустой ответ не содержит дальнейших шагов, способов подачи заявки, сроков рассмотрения или возврата денег.</p>
+<p><b>Критическая ошибка unsupported_claim: False</b> — В пустом ответе нет выдуманных сроков, обещаний, условий, процедур, контактов, сумм или компенсаций.</p>
+<p><b>Критическая ошибка incorrect_return_possibility: False</b> — Пустой ответ не утверждает неверно невозможность возврата и не гарантирует возврат без учёта условий.</p>
+</details>
+<p>Полные ответы: responses.jsonl; критерии и хеши: records.jsonl; время, токены и метаданные генератора: solver_records.jsonl.</p></html>

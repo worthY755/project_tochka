@@ -1,0 +1,2 @@
+{"configuration":"solver-base-v1-rag-direct","id":"domisad-return-5days-unused","model":"deepseek-v4.1-flash","provenance":"model-inference","repetition":0,"response":"","status":"ok"}
+{"configuration":"solver-base-v1-rag-cot","id":"domisad-return-5days-unused","model":"deepseek-v4.1-flash","provenance":"model-inference","repetition":0,"response":"","status":"ok"}

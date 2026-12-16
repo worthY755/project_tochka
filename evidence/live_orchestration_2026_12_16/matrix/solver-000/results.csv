@@ -1,0 +1,3 @@
+﻿id,model,configuration,repetition,response_status,status,passed,score,deterministic_status,judge_status,judge_model,judge_provenance,judge_reason
+domisad-return-5days-unused,qwen3.7-plus,solver-base-v1-rag-cot,0,ok,passed,True,1.0,not_configured,evaluated,qwen3.8-max,model-inference,
+domisad-return-5days-unused,qwen3.7-plus,solver-base-v1-rag-direct,0,ok,passed,True,0.9,not_configured,evaluated,qwen3.8-max,model-inference,
