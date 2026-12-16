@@ -6,7 +6,7 @@ import time
 
 from .state import AgentState
 from .tools import ToolEnvironment,definitions
-from .prompts import SYSTEM
+from .prompts import SYSTEM,SYSTEM_V2,PROMPT_VERSION,PROMPT_SHA256,PROMPT_VERSION_V2,PROMPT_SHA256_V2
 from .decisions import DecisionLog
 from ...business.schema import ValidationError,canonical,digest
 from ...providers import ProviderError
@@ -28,15 +28,18 @@ def graph_dependencies(path):
     finally:conn.close()
 
 
-def execute_graph(export,runner,llm,output,*,knowledge,max_steps=12,max_calls=12,reuse_from=None,on_decision=None):
+def _execute_graph(export,runner,llm,output,*,knowledge,max_steps=12,max_calls=12,reuse_from=None,on_decision=None,mcp=None):
     if type(max_steps) is not int or not 1<=max_steps<=12 or type(max_calls) is not int or not 1<=max_calls<=100:
         raise ValidationError('Orchestrator limits: 1–12 steps, 1–100 call attempts')
     output=Path(output)
     if any((output/name).exists() for name in ['decisions.jsonl','checkpoints.sqlite','result.json','matrix','comparison.json','knowledge_entries.jsonl']):
         raise ValidationError('Orchestration evidence already exists; choose a fresh output directory')
     output.mkdir(parents=True,exist_ok=True)
-    environment=ToolEnvironment(export,runner,output,knowledge,reuse_from=reuse_from)
-    model=llm.model;log=DecisionLog(output/'decisions.jsonl',model,on_decision)
+    environment=ToolEnvironment(export,runner,output,knowledge,reuse_from=reuse_from,mcp=mcp)
+    system=SYSTEM_V2 if mcp is not None and mcp.servers else SYSTEM
+    model=llm.model;log=DecisionLog(output/'decisions.jsonl',model,on_decision,
+        prompt_version=PROMPT_VERSION_V2 if system==SYSTEM_V2 else PROMPT_VERSION,
+        system_prompt_sha256=PROMPT_SHA256_V2 if system==SYSTEM_V2 else PROMPT_SHA256)
     def context(state):
         return {'card_ref':state['card_ref'],'step':state['step'],'max_steps':max_steps,
             'selector_ready':state.get('selector_ready',False),'search_result':state.get('search_result'),
@@ -48,13 +51,13 @@ def execute_graph(export,runner,llm,output,*,knowledge,max_steps=12,max_calls=12
         if state['step']>=max_steps or state['llm_calls']>=max_calls:
             state.update(status='orchestrator_budget_exhausted',outcome={'route':'end','code':'budget_exhausted'})
             log.record(state,None,state['outcome'],phase='stop');return state
-        messages=[{'role':'system','content':SYSTEM},*state['messages'],{'role':'user','content':canonical(context(state))}]
+        messages=[{'role':'system','content':system},*state['messages'],{'role':'user','content':canonical(context(state))}]
         if len(canonical(messages).encode('utf-8'))>200000:
             state.update(status='context_limit_exceeded',outcome={'route':'end','code':'context_limit_exceeded'})
             log.record(state,None,state['outcome'],phase='stop');return state
         state['step']+=1;state['llm_calls']+=1;started=time.monotonic()
         try:
-            reply=llm.choose(messages,definitions())
+            reply=llm.choose(messages,definitions(mcp))
             state['reply_metadata']=reply.metadata
             if not getattr(llm,'is_fixture',False):
                 if reply.metadata.get('request_attempted') is True:state['api_requests_attempted']+=1
@@ -81,14 +84,22 @@ def execute_graph(export,runner,llm,output,*,knowledge,max_steps=12,max_calls=12
         signature=digest({'name':call.get('name'),'arguments':call.get('arguments')})
         state['identical_calls']=state.get('identical_calls',0)+1 if signature==state.get('previous_call') else 1
         state['previous_call']=signature
-        if not fallback and state['identical_calls']>=3:outcome={'ok':False,'route':'fallback','code':'tool_cycle'}
+        if call.get('name')=='mcp_call' and mcp is not None:
+            log.record(state,mcp.redact(call),{'status':'started','mcp_calls':mcp.calls},phase='mcp_started')
+        if not fallback and state['identical_calls']>=3:
+            if call.get('name')=='mcp_call' and state.get('mcp_failures',0)>=2:
+                state['mcp_recover_required']=True
+                outcome={'ok':False,'route':'llm','code':'mcp_recovery_required','failure':state.get('failure')}
+            else:outcome={'ok':False,'route':'fallback','code':'tool_cycle'}
         else:outcome=environment.dispatch(state,call)
         if outcome['ok']:state['invalid_streak']=0
         else:
             state['invalid_streak']=state.get('invalid_streak',0)+1
-            if state['invalid_streak']>=3:outcome['route']='fallback'
+            if call.get('name')=='mcp_call' and state.get('mcp_recover_required'):
+                outcome['route']='llm';state['invalid_streak']=0
+            elif state['invalid_streak']>=3:outcome['route']='fallback'
         state['outcome']=outcome
-        log.record(state,call,outcome,phase='fallback' if fallback else 'tool',
+        log.record(state,mcp.redact(call) if mcp is not None else call,outcome,phase='fallback' if fallback else 'tool',
             latency=state.get('reply_latency') if not fallback else None,usage=state.get('reply_usage') if not fallback else {},
             prompt_sha256=state.get('reply_prompt_sha256') if not fallback else None,metadata=state.get('reply_metadata') if not fallback else None)
         if call.get('id') and not call.get('invalid_arguments'):
@@ -148,5 +159,15 @@ def execute_graph(export,runner,llm,output,*,knowledge,max_steps=12,max_calls=12
         'model_calls':state['api_requests_attempted'] if not state['request_attempts_unknown'] else None,
         'llm_call_attempts':state['llm_calls'],'request_attempts_unknown':state['request_attempts_unknown'],'router_steps':state['step'],
         'validation_only':runner.validation_only,'finished':state.get('finished',False)}
-    write(output/'result.json',result)
+    return result
+
+
+def execute_graph(export,runner,llm,output,*,knowledge,max_steps=12,max_calls=12,reuse_from=None,on_decision=None,mcp=None):
+    try:
+        result=_execute_graph(export,runner,llm,output,knowledge=knowledge,max_steps=max_steps,max_calls=max_calls,
+                              reuse_from=reuse_from,on_decision=on_decision,mcp=mcp)
+    finally:
+        if mcp is not None:mcp.close()
+    if mcp is not None:result['mcp']=mcp.summary()
+    write(Path(output)/'result.json',result)
     return result
