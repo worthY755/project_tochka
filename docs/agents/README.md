@@ -4,11 +4,11 @@
 
 | Агент | Карточка | Статус | Автор |
 |---|---|---|---|
-| Оркестратор | [ORCHESTRATOR_RU.md](ORCHESTRATOR_RU.md) | в работе (LangGraph) | пользователь |
+| Оркестратор | [ORCHESTRATOR_RU.md](ORCHESTRATOR_RU.md) | реализован, в main (v1+v2: LangGraph, привратники, MCP) | пользователь |
 | Опросник (аналитик процессов) | [ANALYST_RU.md](ANALYST_RU.md) | реализован, в main | Анастасия |
-| Выборщик | [SELECTOR_RU.md](SELECTOR_RU.md) | не начат (v2) | — |
-| Прогонщик | [RUNNER_RU.md](RUNNER_RU.md) | в работе | пользователь |
-| Судья | [JUDGE_RU.md](JUDGE_RU.md) | реализован; комплект на ветке `Alexandra/judge-agent`, ожидает ревью и интеграции | Александра |
+| Выборщик | [SELECTOR_RU.md](SELECTOR_RU.md) | реализован, в main (v1 анализ + v2 база знаний и гибридный retrieval) | Дмитрий |
+| Прогонщик | [RUNNER_RU.md](RUNNER_RU.md) | реализован, в main (v1+v2: документный RAG, few-shot по близости) | пользователь |
+| Судья | [JUDGE_RU.md](JUDGE_RU.md) | реализован, в main (калибровка, допуск-гейт, resume) | Александра |
 
 Общая архитектура: [../AGENT_ARCHITECTURE_RU.md](../AGENT_ARCHITECTURE_RU.md).
 План оркестратора и прогонщика: [../ORCHESTRATOR_RUNNER_PLAN_RU.md](../ORCHESTRATOR_RUNNER_PLAN_RU.md).
